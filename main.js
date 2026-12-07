@@ -1,10 +1,8 @@
 /* HOKAGI — storefront: sections, product modal, WhatsApp orders, search, 3D products */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const LS_PRODUCTS = 'hokagi:products:v2';
-const LS_SETTINGS = 'hokagi:settings:v2';
 const FALLBACK_IMAGE = 'assets/ig/10-640.jpg';
 
-const state = { products: [], settings: {}, source: 'file' };
+const state = { products: [], settings: {} };
 
 /* ---------- helpers ---------- */
 function escapeHtml(value) {
@@ -72,47 +70,28 @@ function normalize(text) {
 }
 
 /* ---------- data ---------- */
+async function fetchJson(path) {
+  try {
+    const res = await fetch(path + '?v=' + Math.floor(Date.now() / 30000), { cache: 'no-store' });
+    if (!res.ok) throw new Error('bad status');
+    return await res.json();
+  } catch (_) {
+    return null;
+  }
+}
+
 async function loadSettings() {
-  let file = {};
-  try {
-    const res = await fetch('data/site.json', { cache: 'no-store' });
-    if (res.ok) file = (await res.json()) || {};
-  } catch (_) {}
-
-  let saved = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(LS_SETTINGS) || 'null') || {};
-  } catch (_) {}
-
-  const sections = Array.isArray(saved.sections) && saved.sections.length
-    ? saved.sections
-    : (Array.isArray(file.sections) ? file.sections : []);
-
+  const file = (await fetchJson('data/site.json')) || {};
   return {
     ...file,
-    ...saved,
-    announcement: { ...(file.announcement || {}), ...(saved.announcement || {}) },
-    sections
+    announcement: file.announcement || {},
+    sections: Array.isArray(file.sections) ? file.sections : []
   };
 }
 
 async function loadProducts() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(LS_PRODUCTS) || 'null');
-    if (Array.isArray(saved) && saved.length) {
-      state.source = 'local';
-      return saved;
-    }
-  } catch (_) {}
-
-  try {
-    const res = await fetch('data/products.json', { cache: 'no-store' });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) return data;
-    }
-  } catch (_) {}
-  return [];
+  const data = await fetchJson('data/products.json');
+  return Array.isArray(data) ? data : [];
 }
 
 /* ---------- chrome ---------- */
@@ -953,18 +932,29 @@ function initChrome() {
 }
 
 /* ---------- boot ---------- */
-async function boot() {
+async function loadData() {
   state.settings = await loadSettings();
   state.products = await loadProducts();
+}
 
+function renderData() {
   applySettings();
   renderAnnouncement();
   renderSections();
+  applyCubeProducts();
+}
 
-  const source = document.getElementById('dataSource');
-  if (source && state.source === 'local') {
-    source.textContent = 'نسخة معدّلة من لوحة الإدارة على هذا المتصفح';
-  }
+/* لمّا الزائر يرجع للتاب، بنجيب آخر نسخة منشورة */
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !state.products.length) return;
+  const before = JSON.stringify([state.products, state.settings]);
+  await loadData();
+  if (JSON.stringify([state.products, state.settings]) !== before) renderData();
+});
+
+async function boot() {
+  await loadData();
+  renderData();
 
   initProductModal();
   initSearch();

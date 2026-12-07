@@ -22,13 +22,17 @@
   <form class="login-card" id="loginForm" autocomplete="on">
     <img class="brand-logo login-logo" src="assets/logo-white.webp" alt="شعار HOKAGI" width="48" height="48" />
     <h1>لوحة إدارة HOKAGI</h1>
-    <p>ادخل كلمة المرور لإدارة المنتجات والأقسام والخصومات.</p>
+    <p>كلمة السر خاصة بيك انت — مفيش كلمة مرور افتراضية ومفيش واحدة محفوظة في الموقع.</p>
 
-    <label for="pass">كلمة المرور</label>
-    <input type="password" id="pass" autocomplete="current-password" required />
-    <button class="btn btn-primary" type="submit">دخول</button>
+    <label for="pass">كلمة السر (GitHub token)</label>
+    <input type="password" id="pass" autocomplete="current-password" dir="ltr" placeholder="github_pat_…" required />
+    <button class="btn btn-primary" type="submit" id="loginBtn">دخول</button>
 
-    <p class="hint">كلمة المرور الافتراضية: <b>332727</b> — غيّرها من قسم الأمان بعد الدخول.</p>
+    <p class="hint">
+      اعمل كلمة السر من <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">GitHub → Settings → Developer settings → Tokens</a>
+      بصلاحية <b>Contents: Read and write</b> على مستودع <b>hokagi</b>.
+      بتتحفظ على المتصفح دا بس، ومش بتتكتب في الكود ولا على الموقع. أي تعديل بتعمله بينشر على طول لكل الزوار.
+    </p>
     <p class="login-error" id="loginError" role="alert"></p>
     <a class="back" href="index.html">→ رجوع للمتجر</a>
   </form>
@@ -43,6 +47,8 @@
       <small>ADMIN</small>
     </a>
     <div class="admin-bar-actions">
+      <span class="sync-state" id="syncState">…</span>
+      <button class="btn btn-ghost btn-sm" id="publishBtn" type="button">نشر</button>
       <a class="btn btn-ghost btn-sm" href="index.html" target="_blank" rel="noopener">عرض المتجر</a>
       <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">خروج</button>
     </div>
@@ -62,7 +68,7 @@
           استيراد
           <input type="file" id="importInput" accept="application/json,.json" hidden />
         </label>
-        <button class="btn btn-ghost btn-sm" id="resetBtn" type="button">استعادة الافتراضي</button>
+        <button class="btn btn-ghost btn-sm" id="reloadBtn" type="button">إعادة تحميل من GitHub</button>
       </div>
     </div>
 
@@ -173,15 +179,18 @@
 
     <section class="panel">
       <div class="panel-head">
-        <h2>الأمان</h2>
-        <span class="panel-note">حماية محلية لهذا المتصفح — ليست بديلًا عن حماية سيرفر عند النشر.</span>
+        <h2>النشر على GitHub</h2>
+        <span class="panel-note">
+          كل تعديل (منتج، قسم، بار خصم، بيانات، هيرو/مكعب) بيتحفظ كـ commit على
+          <b dir="ltr">ahmedwael20132025-web/hokagi</b> فرع <b dir="ltr">main</b>، والموقع بيتحدّث لكل الزوار خلال دقيقة.
+        </span>
       </div>
-      <form class="settings settings-inline" id="passForm">
-        <label>كلمة مرور جديدة (6 أحرف على الأقل)
-          <input type="password" id="newPass" minlength="6" required autocomplete="new-password" />
-        </label>
-        <div><button class="btn btn-ghost btn-sm" type="submit">تغيير كلمة المرور</button></div>
-      </form>
+      <div class="settings settings-inline">
+        <div class="full publish-row">
+          <span class="panel-note">كلمة السر بتتغير من GitHub: اعمل توكن جديد وامسح القديم، وبعدها سجّل دخول بالجديد.</span>
+          <button class="btn btn-ghost btn-sm" id="changeTokenBtn" type="button">تغيير كلمة السر / خروج</button>
+        </div>
+      </div>
     </section>
   </main>
 

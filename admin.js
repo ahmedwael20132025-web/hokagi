@@ -1,9 +1,10 @@
-/* HOKAGI — admin dashboard: products, sections, discount bar, settings */
-const LS_PRODUCTS = 'hokagi:products:v2';
-const LS_SETTINGS = 'hokagi:settings:v2';
-const LS_PASS = 'hokagi:admin:pass:v2';
+/* HOKAGI — admin dashboard.
+   كل تعديل بيتحفظ كـ commit على المستودع، فالموقع بيتحدّث لكل الزوار.
+   الدخول بكلمة سر خاصة (GitHub token) — مفيش كلمة سر افتراضية في الكود. */
+const REPO = { owner: 'ahmedwael20132025-web', name: 'hokagi', branch: 'main' };
+const API = 'https://api.github.com';
+const LS_TOKEN = 'hokagi:gh:token:v1';
 const SS_AUTH = 'hokagi:admin:auth';
-const DEFAULT_PASS = '332727';
 const MAX_HERO = 7;
 const DEFAULT_IMAGE = 'assets/ig/10-640.jpg';
 
@@ -14,6 +15,9 @@ let settings = { announcement: {}, sections: [] };
 let editingId = null;
 let pendingImage = null;
 let toastTimer = 0;
+let token = localStorage.getItem(LS_TOKEN) || '';
+let publishChain = Promise.resolve();
+let lastCommitUrl = '';
 
 const esc = (value) =>
   String(value == null ? '' : value)
@@ -30,14 +34,141 @@ function toast(message, isError) {
   el.classList.toggle('err', !!isError);
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
 }
 
-const getPass = () => localStorage.getItem(LS_PASS) || DEFAULT_PASS;
+function setSync(kind, text) {
+  const el = $('syncState');
+  if (!el) return;
+  el.className = 'sync-state ' + kind;
+  el.textContent = text;
+}
 
+/* ---------- GitHub ---------- */
+async function gh(path, options) {
+  const conf = options || {};
+  const res = await fetch(API + path, {
+    method: conf.method || 'GET',
+    cache: 'no-store',
+    body: conf.body,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: 'Bearer ' + token,
+      'X-GitHub-Api-Version': '2022-11-28'
+    }
+  });
+  const text = await res.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch (_) {}
+  if (!res.ok) {
+    const err = new Error((data && data.message) || 'GitHub HTTP ' + res.status);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function toBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+/* ملف واحد أو أكتر في commit واحد */
+async function commitFiles(files, message) {
+  const base = `/repos/${REPO.owner}/${REPO.name}`;
+  const ref = await gh(`${base}/git/ref/heads/${REPO.branch}`);
+  const headSha = ref.object.sha;
+  const headCommit = await gh(`${base}/git/commits/${headSha}`);
+
+  const tree = [];
+  for (const path of Object.keys(files)) {
+    const blob = await gh(`${base}/git/blobs`, {
+      method: 'POST',
+      body: JSON.stringify({ content: toBase64(files[path]), encoding: 'base64' })
+    });
+    tree.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
+  }
+
+  const newTree = await gh(`${base}/git/trees`, {
+    method: 'POST',
+    body: JSON.stringify({ base_tree: headCommit.tree.sha, tree })
+  });
+
+  const commit = await gh(`${base}/git/commits`, {
+    method: 'POST',
+    body: JSON.stringify({ message, tree: newTree.sha, parents: [headSha] })
+  });
+
+  await gh(`${base}/git/refs/heads/${REPO.branch}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ sha: commit.sha, force: false })
+  });
+
+  lastCommitUrl = commit.html_url || '';
+  return commit;
+}
+
+function publish(reason) {
+  const task = () => runPublish(reason);
+  publishChain = publishChain.then(task, task);
+  return publishChain;
+}
+
+async function runPublish(reason) {
+  if (!token) {
+    setSync('err', 'مفيش كلمة سر — سجّل دخول من جديد');
+    return false;
+  }
+  setSync('saving', 'بيتم النشر على GitHub…');
+  try {
+    await commitFiles(
+      {
+        'data/products.json': JSON.stringify(products, null, 2) + '\n',
+        'data/site.json': JSON.stringify(settings, null, 2) + '\n'
+      },
+      'تحديث المتجر من لوحة الإدارة — ' + reason
+    );
+    setSync('ok', 'اتنشر على GitHub — الموقع بيتحدّث خلال دقيقة');
+    toast('اتنشر ✅ التعديل بيظهر لكل الزوار خلال دقيقة');
+    return true;
+  } catch (err) {
+    if (err && err.status === 401) {
+      setSync('err', 'كلمة السر مش شغالة — سجّل دخول بتوكن جديد');
+      toast('كلمة السر انتهت أو اتلغت — اعمل توكن جديد وسجّل دخول', true);
+    } else {
+      setSync('err', 'النشر فشل — ' + (err.message || 'مشكلة شبكة'));
+      toast('النشر فشل: ' + (err.message || 'جرّب تاني'), true);
+    }
+    return false;
+  }
+}
+
+async function checkToken(value) {
+  const res = await fetch(`${API}/repos/${REPO.owner}/${REPO.name}`, {
+    cache: 'no-store',
+    headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + value }
+  });
+  if (res.status === 401) throw new Error('التوكن غلط أو منتهي.');
+  if (res.status === 403) throw new Error('GitHub رافض الطلب — جرّب توكن تاني.');
+  if (!res.ok) throw new Error('مش قادر أوصل GitHub (' + res.status + ')');
+  const data = await res.json();
+  if (!data || !data.permissions || !data.permissions.push) {
+    throw new Error('التوكن ملوش صلاحية كتابة على المستودع.');
+  }
+  return data;
+}
+
+/* ---------- data ---------- */
 async function fetchJson(path) {
   try {
-    const res = await fetch(path, { cache: 'no-store' });
+    const res = await fetch(path + '?v=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('bad status');
     return await res.json();
   } catch (_) {
@@ -45,59 +176,36 @@ async function fetchJson(path) {
   }
 }
 
-/* ---------- data ---------- */
 async function loadAll() {
-  let savedProducts = null;
-  let savedSettings = null;
-  try {
-    savedProducts = JSON.parse(localStorage.getItem(LS_PRODUCTS) || 'null');
-  } catch (_) {}
-  try {
-    savedSettings = JSON.parse(localStorage.getItem(LS_SETTINGS) || 'null');
-  } catch (_) {}
+  setSync('saving', 'بيتم تحميل البيانات من GitHub…');
+  const [fileProducts, fileSite] = await Promise.all([
+    fetchJson('data/products.json'),
+    fetchJson('data/site.json')
+  ]);
 
-  const fileProducts = await fetchJson('data/products.json');
-  const fileSite = (await fetchJson('data/site.json')) || {};
-
-  products = Array.isArray(savedProducts) ? savedProducts : Array.isArray(fileProducts) ? fileProducts : [];
+  products = Array.isArray(fileProducts) ? fileProducts : [];
+  const site = fileSite || {};
 
   settings = {
-    ...fileSite,
-    ...(savedSettings || {}),
-    announcement: { ...(fileSite.announcement || {}), ...((savedSettings || {}).announcement || {}) },
-    sections:
-      savedSettings && Array.isArray(savedSettings.sections) && savedSettings.sections.length
-        ? savedSettings.sections
-        : fileSite.sections || [],
-    hero: { ...(fileSite.hero || {}), ...((savedSettings || {}).hero || {}) },
-    cube: { ...(fileSite.cube || {}), ...((savedSettings || {}).cube || {}) }
+    ...site,
+    announcement: site.announcement || {},
+    sections: Array.isArray(site.sections) ? site.sections : [],
+    hero: site.hero || {},
+    cube: site.cube || {}
   };
 
   fillSettings();
   fillAnnouncement();
   renderSections();
   render();
+  setSync('ok', 'متزامن مع GitHub · ' + products.length + ' منتج');
 }
 
-function persistProducts() {
-  try {
-    localStorage.setItem(LS_PRODUCTS, JSON.stringify(products));
-    updateStats();
-    return true;
-  } catch (_) {
-    toast('مساحة التخزين اتملّت — استخدم صور أصغر أو صدّر المنتجات.', true);
-    return false;
-  }
-}
-
-function persistSettings() {
-  try {
-    localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
-    return true;
-  } catch (_) {
-    toast('مش قادر أحفظ الإعدادات على هذا المتصفح', true);
-    return false;
-  }
+/* كل تعديل: يحدّث الشاشة ثم ينشر على GitHub */
+function save(reason) {
+  render();
+  updateStats();
+  return publish(reason);
 }
 
 /* ---------- render ---------- */
@@ -272,10 +380,8 @@ function initPicks() {
     }
 
     settings.hero = { enabled: true, productIds: checked };
-    if (persistSettings()) {
-      updateHeroCount();
-      toast(checked.length ? 'تم تحديث منتجات الهيرو' : 'الهيرو هيعرض أول ' + MAX_HERO + ' منتجات تلقائيًا');
-    }
+    updateHeroCount();
+    save('الهيرو 3D');
   });
 
   cubeBox.addEventListener('change', (e) => {
@@ -287,7 +393,7 @@ function initPicks() {
       return el ? el.value : '';
     });
     settings.cube = { productIds: ids };
-    if (persistSettings()) toast('تم تحديث أوجه المكعب');
+    save('أوجه المكعب');
   });
 }
 
@@ -339,7 +445,7 @@ function downscale(file) {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const max = 900;
+      const max = 720;
       let { width, height } = img;
       const scale = Math.min(1, max / Math.max(width, height));
       width = Math.round(width * scale);
@@ -350,7 +456,7 @@ function downscale(file) {
       canvas.height = height;
       canvas.getContext('2d').drawImage(img, 0, 0, width, height);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', 0.82));
+      resolve(canvas.toDataURL('image/jpeg', 0.8));
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -379,7 +485,7 @@ function fillSettings() {
   $('sPhone1').value = settings.phone1 || '01091173492';
   $('sPhone2').value = settings.phone2 || '01035631334';
   $('sInstagram').value = settings.instagram || 'https://www.instagram.com/hokagi.brand';
-  $('sTiktok').value = settings.tiktok || 'https://www.tiktok.com/@hokagi_store';
+  $('sTiktok').value = settings.tiktok || 'https://www.instagram.com/hokagi.brand';
 }
 
 function fillAnnouncement() {
@@ -400,7 +506,7 @@ function initSettings() {
       instagram: $('sInstagram').value.trim(),
       tiktok: $('sTiktok').value.trim()
     };
-    if (persistSettings()) toast('تم حفظ بيانات المتجر');
+    save('بيانات المتجر');
   });
 
   $('announceForm').addEventListener('submit', (e) => {
@@ -410,7 +516,7 @@ function initSettings() {
       text: $('aText').value.trim(),
       link: $('aLink').value.trim() || '#collection'
     };
-    if (persistSettings()) toast(settings.announcement.enabled ? 'تم تشغيل بار الخصم' : 'تم إيقاف بار الخصم');
+    save('بار الخصم');
   });
 
   $('aEnabled').addEventListener('change', () => {
@@ -419,20 +525,7 @@ function initSettings() {
       text: $('aText').value.trim(),
       link: $('aLink').value.trim() || '#collection'
     };
-    persistSettings();
-    toast($('aEnabled').checked ? 'البار شغال' : 'البار مقفول');
-  });
-
-  $('passForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const value = $('newPass').value;
-    if (value.length < 6) {
-      toast('كلمة المرور لازم تكون 6 أحرف على الأقل', true);
-      return;
-    }
-    localStorage.setItem(LS_PASS, value);
-    $('newPass').value = '';
-    toast('تم تغيير كلمة المرور');
+    save('بار الخصم');
   });
 }
 
@@ -440,12 +533,6 @@ function initSettings() {
 function initSections() {
   const box = $('sectionRows');
   if (!box) return;
-
-  const commit = () => {
-    persistSettings();
-    render();
-    toast('تم تحديث الأقسام');
-  };
 
   box.addEventListener('change', (e) => {
     const row = e.target.closest('.srow');
@@ -458,9 +545,9 @@ function initSections() {
     if (e.target.classList.contains('s-note')) section.note = e.target.value.trim();
     if (e.target.classList.contains('s-visible')) section.visible = e.target.checked;
 
-    persistSettings();
     render();
     fillSectionSelect();
+    save('الأقسام');
   });
 
   box.addEventListener('click', (e) => {
@@ -469,6 +556,7 @@ function initSections() {
     const row = btn.closest('.srow');
     const index = Number(row.dataset.index);
     const act = btn.dataset.act;
+    if (act !== 'sup' && act !== 'sdown') return;
     const target = index + (act === 'sup' ? -1 : 1);
     if (target < 0 || target >= settings.sections.length) return;
 
@@ -476,9 +564,8 @@ function initSections() {
     settings.sections[index] = settings.sections[target];
     settings.sections[target] = tmp;
 
-    persistSettings();
     renderSections();
-    render();
+    save('ترتيب الأقسام');
   });
 }
 
@@ -499,17 +586,14 @@ function initRows() {
 
     if (act === 'toggle') {
       products[index].visible = products[index].visible === false;
-      persistProducts();
-      render();
+      save(products[index].visible === false ? 'إخفاء منتج' : 'إظهار منتج');
       return;
     }
 
     if (act === 'delete') {
       if (!confirm(`حذف «${products[index].name || 'المنتج'}»؟`)) return;
       products.splice(index, 1);
-      persistProducts();
-      render();
-      toast('تم حذف المنتج');
+      save('حذف منتج');
       return;
     }
 
@@ -519,8 +603,7 @@ function initRows() {
       const tmp = products[index];
       products[index] = products[target];
       products[target] = tmp;
-      persistProducts();
-      render();
+      save('ترتيب المنتجات');
     }
   });
 
@@ -575,22 +658,20 @@ function initRows() {
       visible: $('fVisible').checked
     };
 
-    if (editingId) {
+    const isEdit = !!editingId;
+    if (isEdit) {
       const index = products.findIndex((p) => String(p.id) === String(editingId));
       if (index >= 0) products[index] = { ...products[index], ...data };
     } else {
       products.unshift({ id: 'p' + Date.now().toString(36), ...data });
     }
 
-    if (persistProducts()) {
-      render();
-      closeEditor();
-      toast(editingId ? 'تم تعديل المنتج' : 'تمت إضافة المنتج');
-    }
+    closeEditor();
+    save(isEdit ? 'تعديل منتج' : 'منتج جديد');
   });
 }
 
-/* ---------- import / export / reset ---------- */
+/* ---------- import / export ---------- */
 function download(name, data) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -606,12 +687,12 @@ function download(name, data) {
 function initTools() {
   $('exportBtn').addEventListener('click', () => {
     download('products.json', products);
-    toast('تم تصدير المنتجات — حط الملف في مجلد data/');
+    toast('تم تصدير نسخة احتياطية من المنتجات');
   });
 
   $('exportSiteBtn').addEventListener('click', () => {
     download('site.json', settings);
-    toast('تم تصدير الإعدادات — حط الملف في مجلد data/');
+    toast('تم تصدير نسخة احتياطية من الإعدادات');
   });
 
   $('importInput').addEventListener('change', async (e) => {
@@ -639,17 +720,17 @@ function initTools() {
 
         if (!cleaned.length) throw new Error('empty');
         products = cleaned;
-        persistProducts();
         render();
-        toast(`تم استيراد ${cleaned.length} منتج`);
+        save('استيراد منتجات');
+        toast(`تم استيراد ${cleaned.length} منتج — جاري النشر`);
       } else if (parsed && typeof parsed === 'object') {
         settings = { ...settings, ...parsed };
-        persistSettings();
         fillSettings();
         fillAnnouncement();
         renderSections();
         render();
-        toast('تم استيراد إعدادات الموقع');
+        save('استيراد إعدادات');
+        toast('تم استيراد الإعدادات — جاري النشر');
       } else {
         throw new Error('bad');
       }
@@ -659,25 +740,10 @@ function initTools() {
     e.target.value = '';
   });
 
-  $('resetBtn').addEventListener('click', async () => {
-    if (!confirm('استعادة المنتجات والإعدادات الافتراضية؟ التعديلات المحفوظة هتتمسح.')) return;
-    localStorage.removeItem(LS_PRODUCTS);
-    localStorage.removeItem(LS_SETTINGS);
-
-    const fileProducts = await fetchJson('data/products.json');
-    const fileSite = (await fetchJson('data/site.json')) || {};
-    products = Array.isArray(fileProducts) ? fileProducts : [];
-    settings = {
-      ...fileSite,
-      announcement: fileSite.announcement || {},
-      sections: fileSite.sections || []
-    };
-
-    fillSettings();
-    fillAnnouncement();
-    renderSections();
-    render();
-    toast('تم استعادة الافتراضي');
+  $('reloadBtn').addEventListener('click', async () => {
+    if (!confirm('تحميل البيانات الحالية من GitHub؟ التعديلات اللي لسه منشورة هتتمسح من الشاشة.')) return;
+    await loadAll();
+    toast('تم التحميل من GitHub');
   });
 }
 
@@ -689,22 +755,35 @@ function showApp() {
 }
 
 function initLogin() {
-  $('loginForm').addEventListener('submit', (e) => {
+  $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const value = $('pass').value.trim();
-    if (value === getPass()) {
+    if (!value) return;
+
+    const btn = $('loginBtn');
+    btn.disabled = true;
+    btn.textContent = 'بيتم التحقق…';
+    try {
+      await checkToken(value);
+      token = value;
+      localStorage.setItem(LS_TOKEN, value);
       sessionStorage.setItem(SS_AUTH, '1');
       $('loginError').textContent = '';
       $('pass').value = '';
       showApp();
-    } else {
-      $('loginError').textContent = 'كلمة المرور غلط، جرّب تاني.';
+    } catch (err) {
+      $('loginError').textContent = err.message || 'مش قادر أتحقق من كلمة السر';
       $('pass').select();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'دخول';
     }
   });
 
   $('logoutBtn').addEventListener('click', () => {
     sessionStorage.removeItem(SS_AUTH);
+    localStorage.removeItem(LS_TOKEN);
+    token = '';
     location.reload();
   });
 }
@@ -717,6 +796,14 @@ initRows();
 initTools();
 initPicks();
 
-if (sessionStorage.getItem(SS_AUTH) === '1') {
+$('publishBtn').addEventListener('click', () => publish('نشر يدوي'));
+$('changeTokenBtn').addEventListener('click', () => {
+  if (!confirm('هتخرج من اللوحة وتدخل بكلمة سر (توكن) جديدة. تكمل؟')) return;
+  sessionStorage.removeItem(SS_AUTH);
+  localStorage.removeItem(LS_TOKEN);
+  location.reload();
+});
+
+if (sessionStorage.getItem(SS_AUTH) === '1' && token) {
   showApp();
 }
