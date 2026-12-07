@@ -61,13 +61,7 @@
       </div>
       <div class="admin-tools">
         <button class="btn btn-primary btn-sm" id="addBtn" type="button">+ منتج جديد</button>
-        <button class="btn btn-ghost btn-sm" id="exportBtn" type="button">تصدير products.json</button>
-        <button class="btn btn-ghost btn-sm" id="exportSiteBtn" type="button">تصدير site.json</button>
-        <label class="btn btn-ghost btn-sm file-btn">
-          استيراد
-          <input type="file" id="importInput" accept="application/json,.json" hidden />
-        </label>
-        <button class="btn btn-ghost btn-sm" id="reloadBtn" type="button">إعادة تحميل من GitHub</button>
+        <button class="btn btn-ghost btn-sm" id="addSectionBtn" type="button">+ قسم جديد</button>
       </div>
     </div>
 
@@ -110,6 +104,12 @@
         <h2>الأقسام</h2>
         <span class="panel-note">غيّر الاسم، رتّب الأقسام، أو اخفي أي قسم من المتجر. قسم «خصومات» بيجمع كل منتج عليه خصم تلقائيًا.</span>
       </div>
+      <form class="new-section" id="newSectionForm" hidden>
+        <input id="newSectionName" maxlength="24" placeholder="اسم القسم — مثال: أحذية" required />
+        <input id="newSectionNote" maxlength="90" placeholder="سطر تعريفي صغير (اختياري)" />
+        <button class="btn btn-primary btn-sm" type="submit">إضافة القسم</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="cancelSection">إلغاء</button>
+      </form>
       <div class="sections" id="sectionRows"></div>
     </section>
 

@@ -246,3 +246,26 @@ select:focus{outline:none;border-color:rgba(255,43,61,.6);box-shadow:0 0 0 3px r
   flex-wrap: wrap;
 }
 .publish-row .panel-note { margin: 0; }
+
+/* new section form */
+.new-section {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px dashed rgba(255, 255, 255, .16);
+  border-radius: 12px;
+}
+.new-section input {
+  flex: 1 1 180px;
+  min-height: 38px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 8px;
+}

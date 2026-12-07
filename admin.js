@@ -612,79 +612,40 @@ function initRows() {
   });
 }
 
-/* ---------- import / export ---------- */
-function download(name, data) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
+/* ---------- new section ---------- */
+function initSectionCreator() {
+  const form = $('newSectionForm');
+  const nameInput = $('newSectionName');
+  const noteInput = $('newSectionNote');
 
-function initTools() {
-  $('exportBtn').addEventListener('click', () => {
-    download('products.json', products);
-    toast('تم تصدير نسخة احتياطية من المنتجات');
+  const reset = () => {
+    form.hidden = true;
+    nameInput.value = '';
+    noteInput.value = '';
+  };
+
+  $('addSectionBtn').addEventListener('click', () => {
+    if (!form.hidden) return reset();
+    form.hidden = false;
+    nameInput.focus();
   });
 
-  $('exportSiteBtn').addEventListener('click', () => {
-    download('site.json', settings);
-    toast('تم تصدير نسخة احتياطية من الإعدادات');
-  });
+  $('cancelSection').addEventListener('click', reset);
 
-  $('importInput').addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-
-      if (Array.isArray(parsed)) {
-        const cleaned = parsed
-          .filter((item) => item && typeof item === 'object' && String(item.name || '').trim())
-          .map((item, index) => ({
-            id: item.id || 'p' + Date.now().toString(36) + index,
-            name: String(item.name).trim(),
-            section: String(item.section || 'summer'),
-            badge: String(item.badge || ''),
-            price: Number(item.price) || 0,
-            discount: Math.max(0, Math.min(90, Number(item.discount) || 0)),
-            sizes: Array.isArray(item.sizes) ? item.sizes.map(String) : [],
-            colors: Array.isArray(item.colors) ? item.colors : [],
-            desc: String(item.desc || ''),
-            image: String(item.image || DEFAULT_IMAGE),
-            visible: item.visible !== false
-          }));
-
-        if (!cleaned.length) throw new Error('empty');
-        products = cleaned;
-        render();
-        save('استيراد منتجات');
-        toast(`تم استيراد ${cleaned.length} منتج — جاري النشر`);
-      } else if (parsed && typeof parsed === 'object') {
-        settings = { ...settings, ...parsed };
-        fillSettings();
-        fillAnnouncement();
-        renderSections();
-        render();
-        save('استيراد إعدادات');
-        toast('تم استيراد الإعدادات — جاري النشر');
-      } else {
-        throw new Error('bad');
-      }
-    } catch (_) {
-      toast('ملف غير صالح — لازم products.json أو site.json', true);
-    }
-    e.target.value = '';
-  });
-
-  $('reloadBtn').addEventListener('click', async () => {
-    if (!confirm('تحميل البيانات الحالية من GitHub؟ التعديلات اللي لسه منشورة هتتمسح من الشاشة.')) return;
-    await loadAll();
-    toast('تم التحميل من GitHub');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = nameInput.value.trim();
+    if (!name) return;
+    const note = noteInput.value.trim();
+    settings.sections = [
+      ...(settings.sections || []),
+      { id: 'sec' + Date.now().toString(36), name, note, visible: true }
+    ];
+    reset();
+    renderSections();
+    fillSectionSelect();
+    save('قسم جديد');
+    toast('تمت إضافة القسم «' + name + '»');
   });
 }
 
@@ -735,7 +696,7 @@ initLogin();
 initSettings();
 initSections();
 initRows();
-initTools();
+initSectionCreator();
 initPicks();
 
 $('publishBtn').addEventListener('click', () => publish('نشر يدوي'));
