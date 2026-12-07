@@ -1,5 +1,6 @@
 /* HOKAGI — storefront: sections, product modal, WhatsApp orders, search, 3D products */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const API_BASE = 'https://hokagi-api-cnan53-preview.freebuff.site';
 const FALLBACK_IMAGE = 'assets/ig/10-640.jpg';
 
 const state = { products: [], settings: {} };
@@ -92,6 +93,18 @@ async function loadSettings() {
 async function loadProducts() {
   const data = await fetchJson('data/products.json');
   return Array.isArray(data) ? data : [];
+}
+
+/* البيانات المنشورة من لوحة الإدارة (سيرفر المتجر) — لو مفيش، بنرجع لملفات الموقع */
+async function loadRemote() {
+  try {
+    const res = await fetch(API_BASE + '/api/data', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && Array.isArray(data.products) ? data : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 /* ---------- chrome ---------- */
@@ -930,6 +943,18 @@ function initChrome() {
 
 /* ---------- boot ---------- */
 async function loadData() {
+  const remote = await loadRemote();
+  if (remote) {
+    const site = remote.settings || {};
+    state.settings = {
+      ...site,
+      announcement: site.announcement || {},
+      sections: Array.isArray(site.sections) ? site.sections : []
+    };
+    state.products = remote.products;
+    return;
+  }
+
   state.settings = await loadSettings();
   state.products = await loadProducts();
 }

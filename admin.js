@@ -1,10 +1,9 @@
 /* HOKAGI — admin dashboard.
    كل تعديل بيتحفظ كـ commit على المستودع، فالموقع بيتحدّث لكل الزوار.
-   الدخول بكلمة سر خاصة (GitHub token) — مفيش كلمة سر افتراضية في الكود. */
-const REPO = { owner: 'ahmedwael20132025-web', name: 'hokagi', branch: 'main' };
-const API = 'https://api.github.com';
-const LS_TOKEN = 'hokagi:gh:token:v1';
+   الدخول بكلمة سر بيتحقق منها السيرفر (متحفوظة مشفّرة هناك) — مفيش كلمة سر في كود الموقع. */
+const API_BASE = 'https://hokagi-api-cnan53-preview.freebuff.site';
 const SS_AUTH = 'hokagi:admin:auth';
+const SS_PASS = 'hokagi:admin:pass';
 const MAX_HERO = 7;
 const DEFAULT_IMAGE = 'assets/ig/10-640.jpg';
 
@@ -15,9 +14,8 @@ let settings = { announcement: {}, sections: [] };
 let editingId = null;
 let pendingImage = null;
 let toastTimer = 0;
-let token = localStorage.getItem(LS_TOKEN) || '';
+let password = sessionStorage.getItem(SS_PASS) || '';
 let publishChain = Promise.resolve();
-let lastCommitUrl = '';
 
 const esc = (value) =>
   String(value == null ? '' : value)
@@ -44,75 +42,24 @@ function setSync(kind, text) {
   el.textContent = text;
 }
 
-/* ---------- GitHub ---------- */
-async function gh(path, options) {
-  const conf = options || {};
-  const res = await fetch(API + path, {
-    method: conf.method || 'GET',
+/* ---------- API ---------- */
+async function api(path, body) {
+  const res = await fetch(API_BASE + path, {
+    method: body ? 'POST' : 'GET',
     cache: 'no-store',
-    body: conf.body,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: 'Bearer ' + token,
-      'X-GitHub-Api-Version': '2022-11-28'
-    }
+    headers: body ? { 'content-type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined
   });
-  const text = await res.text();
   let data = {};
   try {
-    data = text ? JSON.parse(text) : {};
+    data = await res.json();
   } catch (_) {}
   if (!res.ok) {
-    const err = new Error((data && data.message) || 'GitHub HTTP ' + res.status);
+    const err = new Error((data && data.error) || 'HTTP ' + res.status);
     err.status = res.status;
     throw err;
   }
   return data;
-}
-
-function toBase64(text) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-/* ملف واحد أو أكتر في commit واحد */
-async function commitFiles(files, message) {
-  const base = `/repos/${REPO.owner}/${REPO.name}`;
-  const ref = await gh(`${base}/git/ref/heads/${REPO.branch}`);
-  const headSha = ref.object.sha;
-  const headCommit = await gh(`${base}/git/commits/${headSha}`);
-
-  const tree = [];
-  for (const path of Object.keys(files)) {
-    const blob = await gh(`${base}/git/blobs`, {
-      method: 'POST',
-      body: JSON.stringify({ content: toBase64(files[path]), encoding: 'base64' })
-    });
-    tree.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
-  }
-
-  const newTree = await gh(`${base}/git/trees`, {
-    method: 'POST',
-    body: JSON.stringify({ base_tree: headCommit.tree.sha, tree })
-  });
-
-  const commit = await gh(`${base}/git/commits`, {
-    method: 'POST',
-    body: JSON.stringify({ message, tree: newTree.sha, parents: [headSha] })
-  });
-
-  await gh(`${base}/git/refs/heads/${REPO.branch}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ sha: commit.sha, force: false })
-  });
-
-  lastCommitUrl = commit.html_url || '';
-  return commit;
 }
 
 function publish(reason) {
@@ -122,47 +69,30 @@ function publish(reason) {
 }
 
 async function runPublish(reason) {
-  if (!token) {
+  if (!password) {
     setSync('err', 'مفيش كلمة سر — سجّل دخول من جديد');
     return false;
   }
-  setSync('saving', 'بيتم النشر على GitHub…');
+  setSync('saving', 'بيتم الحفظ…');
   try {
-    await commitFiles(
-      {
-        'data/products.json': JSON.stringify(products, null, 2) + '\n',
-        'data/site.json': JSON.stringify(settings, null, 2) + '\n'
-      },
-      'تحديث المتجر من لوحة الإدارة — ' + reason
-    );
-    setSync('ok', 'اتنشر على GitHub — الموقع بيتحدّث خلال دقيقة');
-    toast('اتنشر ✅ التعديل بيظهر لكل الزوار خلال دقيقة');
+    const out = await api('/api/publish', { password, products, settings });
+    setSync('ok', 'اتحفظ وظهر لكل الزوار');
+    toast('اتحفظ ✅ التعديل ظاهر لكل الزوار دلوقتي' + (out && out.count != null ? ' · ' + out.count + ' منتج' : ''));
     return true;
   } catch (err) {
     if (err && err.status === 401) {
-      setSync('err', 'كلمة السر مش شغالة — سجّل دخول بتوكن جديد');
-      toast('كلمة السر انتهت أو اتلغت — اعمل توكن جديد وسجّل دخول', true);
+      setSync('err', 'كلمة المرور بقت غلط — سجّل دخول من جديد');
+      toast('كلمة المرور اتغيرت — سجّل دخول من جديد', true);
     } else {
-      setSync('err', 'النشر فشل — ' + (err.message || 'مشكلة شبكة'));
-      toast('النشر فشل: ' + (err.message || 'جرّب تاني'), true);
+      setSync('err', 'الحفظ فشل — ' + (err.message || 'مشكلة شبكة'));
+      toast('الحفظ فشل: ' + (err.message || 'جرّب تاني'), true);
     }
     return false;
   }
 }
 
-async function checkToken(value) {
-  const res = await fetch(`${API}/repos/${REPO.owner}/${REPO.name}`, {
-    cache: 'no-store',
-    headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + value }
-  });
-  if (res.status === 401) throw new Error('التوكن غلط أو منتهي.');
-  if (res.status === 403) throw new Error('GitHub رافض الطلب — جرّب توكن تاني.');
-  if (!res.ok) throw new Error('مش قادر أوصل GitHub (' + res.status + ')');
-  const data = await res.json();
-  if (!data || !data.permissions || !data.permissions.push) {
-    throw new Error('التوكن ملوش صلاحية كتابة على المستودع.');
-  }
-  return data;
+async function loginApi(value) {
+  return api('/api/login', { password: value });
 }
 
 /* ---------- data ---------- */
@@ -177,14 +107,27 @@ async function fetchJson(path) {
 }
 
 async function loadAll() {
-  setSync('saving', 'بيتم تحميل البيانات من GitHub…');
-  const [fileProducts, fileSite] = await Promise.all([
-    fetchJson('data/products.json'),
-    fetchJson('data/site.json')
-  ]);
+  setSync('saving', 'بيتم تحميل البيانات…');
 
-  products = Array.isArray(fileProducts) ? fileProducts : [];
-  const site = fileSite || {};
+  let remote = null;
+  try {
+    remote = await api('/api/data');
+  } catch (_) {}
+
+  let remoteProducts = remote && Array.isArray(remote.products) ? remote.products : null;
+  let remoteSettings = remote && remote.settings && typeof remote.settings === 'object' ? remote.settings : null;
+
+  if (!remoteProducts || !remoteSettings) {
+    const [fileProducts, fileSite] = await Promise.all([
+      fetchJson('data/products.json'),
+      fetchJson('data/site.json')
+    ]);
+    remoteProducts = remoteProducts || (Array.isArray(fileProducts) ? fileProducts : []);
+    remoteSettings = remoteSettings || fileSite || {};
+  }
+
+  products = remoteProducts;
+  const site = remoteSettings;
 
   settings = {
     ...site,
@@ -198,7 +141,7 @@ async function loadAll() {
   fillAnnouncement();
   renderSections();
   render();
-  setSync('ok', 'متزامن مع GitHub · ' + products.length + ' منتج');
+  setSync('ok', 'متزامن · ' + products.length + ' منتج');
 }
 
 /* كل تعديل: يحدّث الشاشة ثم ينشر على GitHub */
@@ -762,15 +705,16 @@ function initLogin() {
     btn.disabled = true;
     btn.textContent = 'بيتم التحقق…';
     try {
-      await checkToken(value);
-      token = value;
-      localStorage.setItem(LS_TOKEN, value);
+      await loginApi(value);
+      password = value;
+      sessionStorage.setItem(SS_PASS, value);
       sessionStorage.setItem(SS_AUTH, '1');
       $('loginError').textContent = '';
       $('pass').value = '';
       showApp();
     } catch (err) {
-      $('loginError').textContent = err.message || 'مش قادر أتحقق من كلمة السر';
+      $('loginError').textContent =
+        err && err.status === 401 ? 'كلمة المرور غلط، جرّب تاني.' : 'مش قادر أوصل للسيرفر — جرّب تاني.';
       $('pass').select();
     } finally {
       btn.disabled = false;
@@ -780,8 +724,8 @@ function initLogin() {
 
   $('logoutBtn').addEventListener('click', () => {
     sessionStorage.removeItem(SS_AUTH);
-    localStorage.removeItem(LS_TOKEN);
-    token = '';
+    sessionStorage.removeItem(SS_PASS);
+    password = '';
     location.reload();
   });
 }
@@ -795,13 +739,28 @@ initTools();
 initPicks();
 
 $('publishBtn').addEventListener('click', () => publish('نشر يدوي'));
-$('changeTokenBtn').addEventListener('click', () => {
-  if (!confirm('هتخرج من اللوحة وتدخل بكلمة سر (توكن) جديدة. تكمل؟')) return;
-  sessionStorage.removeItem(SS_AUTH);
-  localStorage.removeItem(LS_TOKEN);
-  location.reload();
+
+$('passForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const current = $('curPass').value;
+  const next = $('newPass').value.trim();
+  if (next.length < 4) {
+    toast('كلمة المرور الجديدة لازم تكون 4 أحرف على الأقل', true);
+    return;
+  }
+  try {
+    await api('/api/password', { current, password: next });
+    password = next;
+    sessionStorage.setItem(SS_PASS, next);
+    $('curPass').value = '';
+    $('newPass').value = '';
+    toast('تم تغيير كلمة المرور');
+    setSync('ok', 'كلمة المرور اتغيرت');
+  } catch (err) {
+    toast(err && err.status === 401 ? 'كلمة المرور الحالية غلط' : 'مش قادر أغيّر كلمة المرور', true);
+  }
 });
 
-if (sessionStorage.getItem(SS_AUTH) === '1' && token) {
+if (sessionStorage.getItem(SS_AUTH) === '1' && password) {
   showApp();
 }
