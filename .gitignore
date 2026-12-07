@@ -1,0 +1,8 @@
+node_modules/
+.freebuff/
+.cloud-attachments/
+shots/
+shots2/
+*.log
+.DS_Store
+Thumbs.db

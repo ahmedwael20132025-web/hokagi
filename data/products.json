@@ -1,0 +1,99 @@
+[
+  {
+    "id": "p1",
+    "name": "هودي كوجي بلاك",
+    "section": "winter",
+    "badge": "الأكثر طلبًا",
+    "price": 850,
+    "discount": 15,
+    "sizes": ["M", "L", "XL", "XXL"],
+    "colors": [
+      { "name": "أسود", "hex": "#141414" },
+      { "name": "رمادي", "hex": "#6f6f6f" }
+    ],
+    "desc": "هودي أوفرسايز أسود بتطريز شعار HOKAGI على الصدر وقماش تقيل.",
+    "image": "assets/ig/10-640.jpg",
+    "visible": true
+  },
+  {
+    "id": "p2",
+    "name": "هودي وايت أوفرسايز",
+    "section": "winter",
+    "badge": "جديد",
+    "price": 780,
+    "discount": 0,
+    "sizes": ["S", "M", "L", "XL"],
+    "colors": [
+      { "name": "أبيض", "hex": "#f2efe7" },
+      { "name": "بيج", "hex": "#cbbfa6" }
+    ],
+    "desc": "هودي أبيض بقصة واسعة وشعار على الصدر، مناسب للوك النضيف.",
+    "image": "assets/ig/06-640.jpg",
+    "visible": true
+  },
+  {
+    "id": "p3",
+    "name": "هودي زيب أسود",
+    "section": "winter",
+    "badge": "",
+    "price": 920,
+    "discount": 10,
+    "sizes": ["M", "L", "XL", "XXL"],
+    "colors": [
+      { "name": "أسود", "hex": "#111111" },
+      { "name": "فحمي", "hex": "#3a3a3a" }
+    ],
+    "desc": "هودي زيب أسود بخطوط كتف مميزة وقماش ثقيل للشتا.",
+    "image": "assets/ig/08-640.jpg",
+    "visible": true
+  },
+  {
+    "id": "p4",
+    "name": "تيشيرت HOKAGI كلاسيك",
+    "section": "summer",
+    "badge": "",
+    "price": 420,
+    "discount": 0,
+    "sizes": ["S", "M", "L", "XL"],
+    "colors": [
+      { "name": "أسود", "hex": "#151515" },
+      { "name": "أبيض", "hex": "#f5f2ea" },
+      { "name": "أحمر", "hex": "#c8101f" }
+    ],
+    "desc": "تيشيرت قطن بتصميم الشعار، خفيف ومريح لصيف المدينة.",
+    "image": "assets/ig/09-640.jpg",
+    "visible": true
+  },
+  {
+    "id": "p5",
+    "name": "تيشيرت أوفرسايز أحمر",
+    "section": "summer",
+    "badge": "لفترة محدودة",
+    "price": 450,
+    "discount": 20,
+    "sizes": ["M", "L", "XL"],
+    "colors": [
+      { "name": "أحمر", "hex": "#c8101f" },
+      { "name": "أسود", "hex": "#141414" }
+    ],
+    "desc": "تيشيرت أحمر بطبعة كبيرة، قصة أوفرسايز وقطن تقيل.",
+    "image": "assets/ig/04-640.jpg",
+    "visible": true
+  },
+  {
+    "id": "p6",
+    "name": "بنطلون كارغو أسود",
+    "section": "pants",
+    "badge": "",
+    "price": 690,
+    "discount": 0,
+    "sizes": ["30", "32", "34", "36", "38"],
+    "colors": [
+      { "name": "أسود", "hex": "#121212" },
+      { "name": "رمادي", "hex": "#5c5c5c" }
+    ],
+    "desc": "بنطلون كارغو واسع بجيوب جانبية وقماش تقيل.",
+    "image": "assets/ig/07-640.jpg",
+    "visible": true
+  }
+]

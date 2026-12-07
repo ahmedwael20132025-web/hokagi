@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>لوحة إدارة HOKAGI</title>
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#07070a" />
+<link rel="icon" href="assets/logo-white.webp" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;600&family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="shop.css" />
+<link rel="stylesheet" href="admin.css" />
+<link rel="stylesheet" href="admin-extra.css" />
+</head>
+<body>
+
+<!-- LOGIN -->
+<section class="login" id="login">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <img class="brand-logo login-logo" src="assets/logo-white.webp" alt="شعار HOKAGI" width="48" height="48" />
+    <h1>لوحة إدارة HOKAGI</h1>
+    <p>ادخل كلمة المرور لإدارة المنتجات والأقسام والخصومات.</p>
+
+    <label for="pass">كلمة المرور</label>
+    <input type="password" id="pass" autocomplete="current-password" required />
+    <button class="btn btn-primary" type="submit">دخول</button>
+
+    <p class="hint">كلمة المرور الافتراضية: <b>332727</b> — غيّرها من قسم الأمان بعد الدخول.</p>
+    <p class="login-error" id="loginError" role="alert"></p>
+    <a class="back" href="index.html">→ رجوع للمتجر</a>
+  </form>
+</section>
+
+<!-- DASHBOARD -->
+<div class="admin" id="admin" hidden>
+  <header class="admin-bar">
+    <a class="brand" href="index.html">
+      <img class="brand-logo" src="assets/logo-white.webp" alt="شعار HOKAGI" width="34" height="34" />
+      <span>HOKAGI</span>
+      <small>ADMIN</small>
+    </a>
+    <div class="admin-bar-actions">
+      <a class="btn btn-ghost btn-sm" href="index.html" target="_blank" rel="noopener">عرض المتجر</a>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">خروج</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <div class="admin-head">
+      <div>
+        <p class="eyebrow"><span class="dot"></span> DASHBOARD</p>
+        <h1>إدارة المتجر</h1>
+      </div>
+      <div class="admin-tools">
+        <button class="btn btn-primary btn-sm" id="addBtn" type="button">+ منتج جديد</button>
+        <button class="btn btn-ghost btn-sm" id="exportBtn" type="button">تصدير products.json</button>
+        <button class="btn btn-ghost btn-sm" id="exportSiteBtn" type="button">تصدير site.json</button>
+        <label class="btn btn-ghost btn-sm file-btn">
+          استيراد
+          <input type="file" id="importInput" accept="application/json,.json" hidden />
+        </label>
+        <button class="btn btn-ghost btn-sm" id="resetBtn" type="button">استعادة الافتراضي</button>
+      </div>
+    </div>
+
+    <section class="stats">
+      <div class="stat"><span>إجمالي المنتجات</span><b id="statTotal">0</b></div>
+      <div class="stat"><span>ظاهر في المتجر</span><b id="statVisible">0</b></div>
+      <div class="stat"><span>عليها خصم</span><b id="statDiscounts">0</b></div>
+      <div class="stat"><span>حجم البيانات</span><b id="statStorage">0 KB</b></div>
+    </section>
+
+    <!-- DISCOUNT BAR -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>بار الخصم (الشريط العلوي)</h2>
+        <span class="panel-note">يظهر فوق الموقع في كل الصفحات. تقدر تفتحه أو تقفله وتغيّر كلامه براحتك.</span>
+      </div>
+      <form class="settings" id="announceForm">
+        <label class="check-field">
+          <span>تشغيل البار</span>
+          <span class="switch">
+            <input type="checkbox" id="aEnabled" />
+            <i></i>
+          </span>
+        </label>
+        <label class="full">الكلام المكتوب في البار
+          <input id="aText" maxlength="90" placeholder="خصم 20% على تشكيلة الصيف — لفترة محدودة" />
+        </label>
+        <label class="full">لينك البار (اختياري)
+          <input id="aLink" dir="ltr" placeholder="#cat-discounts" />
+        </label>
+        <div class="full">
+          <button class="btn btn-primary btn-sm" type="submit">حفظ البار</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- SECTIONS -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>الأقسام</h2>
+        <span class="panel-note">غيّر الاسم، رتّب الأقسام، أو اخفي أي قسم من المتجر. قسم «خصومات» بيجمع كل منتج عليه خصم تلقائيًا.</span>
+      </div>
+      <div class="sections" id="sectionRows"></div>
+    </section>
+
+    <!-- 3D PICKS -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>الهيرو 3D والمكعب</h2>
+        <span class="panel-note">اختار المنتجات اللي بتلف في الهيرو (لحد 7)، والمنتجات اللي على أوجه المكعب الأربعة. التغيير بيظهر في المتجر على طول.</span>
+      </div>
+      <div class="pick-grid">
+        <div class="pick-col">
+          <div class="pick-head">
+            <h3>منتجات الهيرو الدوّار</h3>
+            <span id="heroPickCount">0/7</span>
+          </div>
+          <div class="pick-list" id="heroPickList"></div>
+          <p class="pick-hint">لو مفيش منتجات مختارة، الهيرو بيعرض أول 7 منتجات ظاهرة تلقائيًا.</p>
+        </div>
+        <div class="pick-col">
+          <div class="pick-head">
+            <h3>أوجه المكعب 3D</h3>
+            <span>4 أوجه</span>
+          </div>
+          <div class="cube-picks" id="cubePickList"></div>
+          <p class="pick-hint">«تلقائي» يعني الموقع يختار المنتجات الظاهرة بنفسه. تقدر تفتح المنتج من المكعب بالضغط عليه.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>المنتجات</h2>
+        <span class="panel-note">كل منتج له مقاسات وألوان وسعر وخصم. اضغط «تعديل» عشان تغيّر أي حاجة.</span>
+      </div>
+      <div class="rows" id="rows"></div>
+    </section>
+
+    <!-- STORE DATA -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>بيانات المتجر</h2>
+        <span class="panel-note">رقم الواتساب هو اللي بتتحول عليه كل الطلبات.</span>
+      </div>
+      <form class="settings" id="settingsForm">
+        <label>رقم الواتساب للطلبات
+          <input id="sWhatsapp" dir="ltr" placeholder="01035631334" />
+        </label>
+        <label>رقم التليفون الأول
+          <input id="sPhone1" dir="ltr" placeholder="01091173492" />
+        </label>
+        <label>رقم التليفون الثاني
+          <input id="sPhone2" dir="ltr" placeholder="01035631334" />
+        </label>
+        <label>رابط إنستجرام
+          <input id="sInstagram" dir="ltr" placeholder="https://www.instagram.com/hokagi.brand" />
+        </label>
+        <label>رابط تيك توك
+          <input id="sTiktok" dir="ltr" placeholder="https://www.tiktok.com/@hokagi_store" />
+        </label>
+        <div class="full">
+          <button class="btn btn-primary btn-sm" type="submit">حفظ البيانات</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>الأمان</h2>
+        <span class="panel-note">حماية محلية لهذا المتصفح — ليست بديلًا عن حماية سيرفر عند النشر.</span>
+      </div>
+      <form class="settings settings-inline" id="passForm">
+        <label>كلمة مرور جديدة (6 أحرف على الأقل)
+          <input type="password" id="newPass" minlength="6" required autocomplete="new-password" />
+        </label>
+        <div><button class="btn btn-ghost btn-sm" type="submit">تغيير كلمة المرور</button></div>
+      </form>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<!-- PRODUCT EDITOR -->
+<dialog class="editor" id="editor">
+  <form id="productForm">
+    <div class="editor-head">
+      <h2 id="editorTitle">منتج جديد</h2>
+      <button type="button" class="icon-btn" id="closeEditor" aria-label="إغلاق">✕</button>
+    </div>
+
+    <div class="editor-grid">
+      <label>الاسم
+        <input id="fName" required maxlength="80" placeholder="هودي كوجي بلاك" />
+      </label>
+      <label>القسم
+        <select id="fSection"></select>
+      </label>
+      <label>شارة اختيارية
+        <input id="fBadge" maxlength="24" placeholder="جديد" />
+      </label>
+      <label>السعر (ج.م)
+        <input id="fPrice" inputmode="decimal" placeholder="850" />
+      </label>
+      <label>الخصم %
+        <input id="fDiscount" inputmode="numeric" min="0" max="90" placeholder="0" />
+      </label>
+      <label>المقاسات (افصل بفاصلة)
+        <input id="fSizes" placeholder="M, L, XL, XXL" />
+      </label>
+      <label class="full">الألوان (كل لون في سطر: الاسم:#كود)
+        <textarea id="fColors" rows="3" placeholder="أسود:#141414&#10;رمادي:#6f6f6f"></textarea>
+      </label>
+      <label class="full">الوصف
+        <textarea id="fDesc" rows="2" maxlength="160" placeholder="وصف قصير للقطعة"></textarea>
+      </label>
+      <label class="full">رابط الصورة
+        <input id="fImage" placeholder="assets/ig/10-640.jpg" />
+      </label>
+      <label class="full file-field">أو ارفع صورة من جهازك (يتم تصغيرها تلقائيًا)
+        <input type="file" id="fFile" accept="image/*" />
+      </label>
+      <label class="check-field full">
+        <span>ظاهر في المتجر</span>
+        <span class="switch">
+          <input type="checkbox" id="fVisible" checked />
+          <i></i>
+        </span>
+      </label>
+    </div>
+
+    <div class="editor-preview">
+      <img id="fPreview" alt="معاينة صورة المنتج" hidden />
+    </div>
+
+    <div class="editor-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="cancelEditor">إلغاء</button>
+      <button type="submit" class="btn btn-primary btn-sm">حفظ المنتج</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "whatsapp": "01035631334",
+  "phone1": "01091173492",
+  "phone2": "01035631334",
+  "instagram": "https://www.instagram.com/hokagi.brand",
+  "tiktok": "https://www.tiktok.com/@hokagi_store",
+  "announcement": {
+    "enabled": true,
+    "text": "خصم 20% على تشكيلة الصيف — لفترة محدودة",
+    "link": "#cat-discounts"
+  },
+  "hero": {
+    "enabled": true,
+    "productIds": []
+  },
+  "cube": {
+    "productIds": []
+  },
+  "sections": [
+    {
+      "id": "pants",
+      "name": "بنطلونات",
+      "note": "قصّات واسعة وقماش تقيل للاستخدام اليومي.",
+      "visible": true
+    },
+    {
+      "id": "summer",
+      "name": "صيفي",
+      "note": "تيشيرتات قطنية خفيفة بتصميمات HOKAGI.",
+      "visible": true
+    },
+    {
+      "id": "winter",
+      "name": "شتوي",
+      "note": "هوديز وقماش ثقيل لشتا المدينة.",
+      "visible": true
+    },
+    {
+      "id": "discounts",
+      "name": "خصومات",
+      "type": "discounts",
+      "note": "أقوى الأسعار قبل ما الكميات تخلص.",
+      "visible": true
+    }
+  ]
+}
