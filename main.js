@@ -105,9 +105,6 @@ function applySettings() {
   if (s.instagram) {
     document.querySelectorAll('[data-setting="instagram"]').forEach((el) => el.setAttribute('href', s.instagram));
   }
-  if (s.tiktok) {
-    document.querySelectorAll('[data-setting="tiktok"]').forEach((el) => el.setAttribute('href', s.tiktok));
-  }
   ['phone1', 'phone2'].forEach((key) => {
     if (!s[key]) return;
     document.querySelectorAll(`[data-setting="${key}"]`).forEach((el) => {

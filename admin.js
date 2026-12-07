@@ -485,7 +485,6 @@ function fillSettings() {
   $('sPhone1').value = settings.phone1 || '01091173492';
   $('sPhone2').value = settings.phone2 || '01035631334';
   $('sInstagram').value = settings.instagram || 'https://www.instagram.com/hokagi.brand';
-  $('sTiktok').value = settings.tiktok || 'https://www.instagram.com/hokagi.brand';
 }
 
 function fillAnnouncement() {
@@ -503,8 +502,7 @@ function initSettings() {
       whatsapp: $('sWhatsapp').value.trim(),
       phone1: $('sPhone1').value.trim(),
       phone2: $('sPhone2').value.trim(),
-      instagram: $('sInstagram').value.trim(),
-      tiktok: $('sTiktok').value.trim()
+      instagram: $('sInstagram').value.trim()
     };
     save('بيانات المتجر');
   });
